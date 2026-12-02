@@ -1,0 +1,70 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>{{title}}</title>
+
+    <link rel="stylesheet" href="/css/style.css">
+
+</head>
+
+<body>
+
+    <!-- Website navigation -->
+    <header>
+
+        <nav class="navbar">
+
+            <div class="logo">
+                Online Examination System
+            </div>
+
+            <div class="nav-links">
+
+                <a href="/">Home</a>
+
+                <a href="/about">About</a>
+
+                {{#if currentUser}}
+
+                    <a href="/dashboard">Dashboard</a>
+
+                {{else}}
+
+                    <a href="/login">Login</a>
+
+                {{/if}}
+
+            </div>
+
+        </nav>
+
+    </header>
+
+    <!-- Main page content -->
+    <main class="container">
+
+        {{{body}}}
+
+    </main>
+
+    <!-- Website footer -->
+    <footer>
+
+        <p>
+            Online Examination System |
+            CWEB-280 Project
+        </p>
+
+    </footer>
+
+</body>
+
+</html>

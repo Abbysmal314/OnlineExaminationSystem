@@ -1,0 +1,80 @@
+
+<section class="dashboard">
+
+    <div class="dashboard-header">
+
+        <div>
+
+            <h1>Student Dashboard</h1>
+
+            <p>
+                Welcome back, {{username}}!
+            </p>
+
+        </div>
+
+        <form action="/logout" method="POST">
+
+            <button type="submit" class="logout-button">
+                Logout
+            </button>
+
+        </form>
+
+    </div>
+
+    <div class="dashboard-information">
+
+        <div class="dashboard-card">
+
+            <h2>Account Information</h2>
+
+            <p>
+                <strong>Username:</strong> {{username}}
+            </p>
+
+            <p>
+                <strong>Role:</strong> {{role}}
+            </p>
+
+            <p>
+                <strong>Account Status:</strong> Logged In
+            </p>
+
+        </div>
+
+        <div class="dashboard-card">
+
+            <h2>Examinations</h2>
+
+            <p>
+                Your available examinations will
+                appear here.
+            </p>
+
+            <p>
+                Examination functionality will be
+                added in later development phases.
+            </p>
+
+        </div>
+
+        <div class="dashboard-card">
+
+            <h2>Results</h2>
+
+            <p>
+                Your examination results will
+                appear here.
+            </p>
+
+            <p>
+                Results functionality will be
+                added in later development phases.
+            </p>
+
+        </div>
+
+    </div>
+
+</section>
