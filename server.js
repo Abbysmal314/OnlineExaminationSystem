@@ -1,131 +1,180 @@
 
-// Import required packages
-const express = require('express');
-const { engine } = require('express-handlebars');
-const path = require('path');
-const session = require('express-session');
-const cookieParser = require('cookie-parser');
-require('dotenv').config();
+const express = require("express");
+const { engine } = require("express-handlebars");
+const path = require("path");
+const session = require("express-session");
+const cookieParser = require("cookie-parser");
+require("dotenv").config();
 
-// Import application routes
-const authRoutes = require('./routes/authRoutes');
-const dashboardRoutes = require('./routes/dashboardRoutes');
+const AppDataSource = require("./config/data-source");
 
-// Create Express application
+// Existing Phase 2 routes
+const authRoutes = require("./routes/authRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
+
+// New Phase 4 API routes
+const apiRoutes = require("./routes/apiRoutes");
+
 const app = express();
 
-// Define server port
-const PORT = process.env.PORT || 3000;
-
+// ----------------------------------
 // Configure Handlebars
-app.engine('hbs', engine({
-    extname: '.hbs',
-    defaultLayout: 'main',
-    layoutsDir: path.join(__dirname, 'views', 'layouts')
-}));
+// ----------------------------------
 
-// Set Handlebars as the view engine
-app.set('view engine', 'hbs');
+app.engine(
+    "hbs",
+    engine({
+        extname: ".hbs",
+        defaultLayout: "main",
+        layoutsDir: path.join(__dirname, "views/layouts")
+    })
+);
 
-// Set location of Handlebars views
-app.set('views', path.join(__dirname, 'views'));
+app.set("view engine", "hbs");
+app.set("views", path.join(__dirname, "views"));
 
-// Configure static files
-app.use(express.static(path.join(__dirname, 'public')));
+// ----------------------------------
+// Middleware
+// ----------------------------------
 
-// Parse form data
+// Serve public CSS, images, and other files
+app.use(express.static(path.join(__dirname, "public")));
+
+// Parse JSON request bodies for the REST API
+app.use(express.json({ limit: "1mb" }));
+
+// Parse HTML form data
 app.use(express.urlencoded({ extended: true }));
 
-// Parse cookies
+// Configure cookies and sessions
 app.use(cookieParser());
 
-// Configure sessions
-app.use(session({
+app.use(
+    session({
+        name: "oes.sid",
+        secret: process.env.SESSION_SECRET,
+        resave: false,
+        saveUninitialized: false,
+        cookie: {
+            maxAge: 60 * 60 * 1000,
+            httpOnly: true,
+            secure: false,
+            sameSite: "lax"
+        }
+    })
+);
 
-    name: 'oes.sid',
+// Make the logged-in user available to Handlebars
+app.use((req, res, next) => {
+    res.locals.currentUser = req.session.user || null;
+    next();
+});
 
-    secret: process.env.SESSION_SECRET,
+// ----------------------------------
+// Website Routes
+// ----------------------------------
 
-    resave: false,
+app.get("/", (req, res) => {
+    res.render("home", {
+        title: "Online Examination System"
+    });
+});
 
-    saveUninitialized: false,
+app.get("/about", (req, res) => {
+    res.render("about", {
+        title: "About"
+    });
+});
 
-    cookie: {
+// Existing Phase 2 routes
+app.use("/", authRoutes);
+app.use("/", dashboardRoutes);
 
-        maxAge: 60 * 60 * 1000,
+// ----------------------------------
+// Phase 4 REST API
+// ----------------------------------
 
-        httpOnly: true,
+app.use("/api", apiRoutes);
 
-        secure: false,
+// Return JSON for unknown API endpoints
+app.use("/api", (req, res) => {
+    res.status(404).json({
+        success: false,
+        message: "API endpoint not found."
+    });
+});
 
-        sameSite: 'lax'
+// ----------------------------------
+// Website 404 Page
+// ----------------------------------
 
+app.use((req, res) => {
+    res.status(404).render("404", {
+        title: "Page Not Found"
+    });
+});
+
+// ----------------------------------
+// Central Error Handler
+// ----------------------------------
+
+app.use((error, req, res, next) => {
+    console.error("Application error:", error);
+
+    const databaseError = error.driverError || error;
+    const errorCode = databaseError.code;
+
+    // Duplicate username or email
+    if (errorCode === "ER_DUP_ENTRY") {
+        return res.status(409).json({
+            success: false,
+            message: "A record with that unique value already exists."
+        });
     }
 
-}));
+    // Record cannot be deleted because another record references it
+    if (errorCode === "ER_ROW_IS_REFERENCED_2") {
+        return res.status(409).json({
+            success: false,
+            message: "This record cannot be deleted because other records depend on it."
+        });
+    }
 
-// Make logged-in user information available
-// to all Handlebars templates
-app.use((req, res, next) => {
+    // Invalid foreign-key reference
+    if (errorCode === "ER_NO_REFERENCED_ROW_2") {
+        return res.status(400).json({
+            success: false,
+            message: "One of the referenced records does not exist."
+        });
+    }
 
-    res.locals.currentUser = req.session.user || null;
-
-    next();
-
-});
-
-// Homepage route
-app.get('/', (req, res) => {
-
-    res.render('home', {
-
-        title: 'Online Examination System',
-
-        heading: 'Welcome to the Online Examination System'
-
+    // General server error
+    res.status(500).json({
+        success: false,
+        message: "An unexpected server error occurred."
     });
-
 });
 
-// About page route
-app.get('/about', (req, res) => {
+// ----------------------------------
+// Start Server
+// ----------------------------------
 
-    res.render('about', {
+const PORT = process.env.PORT || 3000;
 
-        title: 'About Us'
+async function startServer() {
+    try {
+        await AppDataSource.initialize();
 
-    });
+        console.log("Successfully connected to MySQL database.");
 
-});
+        app.listen(PORT, () => {
+            console.log(`Server running at http://localhost:${PORT}`);
+        });
 
-// Authentication routes
-app.use('/', authRoutes);
+    } catch (error) {
+        console.error("Unable to start application:", error);
+        process.exit(1);
+    }
+}
 
-// Dashboard routes
-app.use('/', dashboardRoutes);
-
-// 404 page for unknown routes
-app.use((req, res) => {
-
-    res.status(404).render('404', {
-
-        title: 'Page Not Found'
-
-    });
-
-});
-
-// Start Express server
-app.listen(PORT, () => {
-
-    console.log('-----------------------------------');
-
-    console.log('Online Examination System');
-
-    console.log('Server running successfully!');
-
-    console.log(`Open http://localhost:${PORT}`);
-
-    console.log('-----------------------------------');
-
-});
+startServer();
