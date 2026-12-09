@@ -1,0 +1,329 @@
+
+<div class="app-page">
+    <div id="app" class="app-container">
+
+        <header class="app-header">
+            <div>
+                <h1>Online Examination System</h1>
+                <p>Assessment dashboard</p>
+            </div>
+
+            <a href="/" class="secondary-button">Home</a>
+        </header>
+
+        <section class="panel">
+            <h2>Select a View</h2>
+
+            <div class="form-group">
+                <label for="roleSelect">Interface</label>
+                <select id="roleSelect" v-model="currentRole" @change="changeRole">
+                    <option value="student">Student</option>
+                    <option value="instructor">Instructor</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="userSelect">Demo User</label>
+                <select id="userSelect" v-model="currentUserId">
+                    <option value="">Select a user</option>
+                    <option v-for="user in users"
+                            :key="user.id"
+                            :value="user.id">
+                        [[ user.username ]] ([[ user.role ]])
+                    </option>
+                </select>
+            </div>
+
+            <button @click="loadDashboard" class="primary-button">
+                Load Dashboard
+            </button>
+        </section>
+
+        <div v-if="message"
+             class="message"
+             :class="messageType">
+            [[ message ]]
+        </div>
+
+        <div v-if="loading" class="panel">
+            Loading...
+        </div>
+
+        <!-- STUDENT VIEW -->
+        <section v-if="currentRole === 'student' && dashboardLoaded">
+
+            <div class="panel">
+                <h2>Student Dashboard</h2>
+                <p>Welcome, [[ currentUser.username ]].</p>
+                <h3>Available Examinations</h3>
+
+                <div v-if="publishedQuizzes.length === 0">
+                    No published examinations are currently available.
+                </div>
+
+                <div v-for="quiz in publishedQuizzes"
+                     :key="quiz.id"
+                     class="record-card">
+
+                    <h3>[[ quiz.title ]]</h3>
+                    <p>[[ quiz.description ]]</p>
+                    <p>Duration: [[ quiz.durationMinutes ]] minutes</p>
+
+                    <button class="primary-button"
+                            @click="startAttempt(quiz)">
+                        Start Examination
+                    </button>
+                </div>
+            </div>
+
+            <div v-if="activeQuiz" class="panel">
+                <h2>[[ activeQuiz.title ]]</h2>
+                <p>Answer each question and submit when finished.</p>
+
+                <div v-for="(item, index) in activeQuiz.quizQuestions"
+                     :key="item.id || item.question.id"
+                     class="question-card">
+
+                    <h3>
+                        Question [[ index + 1 ]]
+                    </h3>
+
+                    <p>[[ item.question.prompt ]]</p>
+
+                    <div v-if="item.question.questionType === 'multiple_choice'">
+                        <label v-for="option in item.question.options"
+                               :key="option"
+                               class="answer-option">
+                            <input type="radio"
+                                   :name="'question-' + item.question.id"
+                                   :value="option"
+                                   v-model="responses[item.question.id]">
+                            [[ option ]]
+                        </label>
+                    </div>
+
+                    <div v-else-if="item.question.questionType === 'true_false'">
+                        <label class="answer-option">
+                            <input type="radio"
+                                   :name="'question-' + item.question.id"
+                                   value="True"
+                                   v-model="responses[item.question.id]">
+                            True
+                        </label>
+
+                        <label class="answer-option">
+                            <input type="radio"
+                                   :name="'question-' + item.question.id"
+                                   value="False"
+                                   v-model="responses[item.question.id]">
+                            False
+                        </label>
+                    </div>
+
+                    <div v-else>
+                        <textarea
+                            v-model="responses[item.question.id]"
+                            placeholder="Enter your answer">
+                        </textarea>
+                    </div>
+                </div>
+
+                <button class="primary-button"
+                        @click="submitAttempt"
+                        :disabled="submitting">
+                    [[ submitting ? 'Submitting...' : 'Submit Examination' ]]
+                </button>
+            </div>
+
+            <div v-if="lastAttempt" class="panel">
+                <h3>Attempt Submitted</h3>
+                <p>Attempt ID: [[ lastAttempt.id ]]</p>
+                <p>Status: [[ lastAttempt.status ]]</p>
+                <p v-if="lastAttempt.submittedAt">
+                    Submitted: [[ formatDate(lastAttempt.submittedAt) ]]
+                </p>
+            </div>
+        </section>
+
+        <!-- INSTRUCTOR VIEW -->
+        <section v-if="currentRole === 'instructor' && dashboardLoaded">
+
+            <div class="panel">
+                <h2>Instructor Dashboard</h2>
+                <p>Welcome, [[ currentUser.username ]].</p>
+            </div>
+
+            <!-- QUESTIONS -->
+            <div class="panel">
+                <h2>Question Management</h2>
+
+                <h3>Create a Question</h3>
+
+                <form @submit.prevent="createQuestion">
+                    <div class="form-group">
+                        <label>Question Text</label>
+                        <textarea v-model="questionForm.prompt" required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Question Type</label>
+                        <select v-model="questionForm.questionType">
+                            <option value="multiple_choice">Multiple Choice</option>
+                            <option value="true_false">True / False</option>
+                            <option value="short_answer">Short Answer</option>
+                        </select>
+                    </div>
+
+                    <div v-if="questionForm.questionType === 'multiple_choice'"
+                         class="form-group">
+                        <label>Options (one per line)</label>
+                        <textarea v-model="questionForm.optionsText"
+                                  placeholder="Option 1&#10;Option 2&#10;Option 3">
+                        </textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Correct Answer</label>
+                        <input v-model="questionForm.correctAnswer" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Points</label>
+                        <input type="number"
+                               min="1"
+                               v-model.number="questionForm.points"
+                               required>
+                    </div>
+
+                    <button class="primary-button" type="submit">
+                        Create Question
+                    </button>
+                </form>
+
+                <h3>Existing Questions</h3>
+
+                <div v-for="question in questions"
+                     :key="question.id"
+                     class="record-card">
+                    <p><strong>[[ question.prompt ]]</strong></p>
+                    <p>Type: [[ question.questionType ]]</p>
+                    <p>Points: [[ question.points ]]</p>
+                    <p>Correct answer: [[ question.correctAnswer ]]</p>
+
+                    <button class="danger-button"
+                            @click="deleteQuestion(question.id)">
+                        Delete Question
+                    </button>
+                </div>
+            </div>
+
+            <!-- QUIZZES -->
+            <div class="panel">
+                <h2>Examination Management</h2>
+
+                <h3>Create an Examination</h3>
+
+                <form @submit.prevent="createQuiz">
+                    <div class="form-group">
+                        <label>Examination Title</label>
+                        <input v-model="quizForm.title" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea v-model="quizForm.description"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Duration (minutes)</label>
+                        <input type="number"
+                               min="1"
+                               v-model.number="quizForm.durationMinutes"
+                               required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select v-model="quizForm.status">
+                            <option value="draft">Draft</option>
+                            <option value="published">Published</option>
+                        </select>
+                    </div>
+
+                    <button class="primary-button" type="submit">
+                        Create Examination
+                    </button>
+                </form>
+
+                <h3>Existing Examinations</h3>
+
+                <div v-for="quiz in quizzes"
+                     :key="quiz.id"
+                     class="record-card">
+
+                    <h3>[[ quiz.title ]]</h3>
+                    <p>[[ quiz.description ]]</p>
+                    <p>Status: [[ quiz.status ]]</p>
+                    <p>Duration: [[ quiz.durationMinutes ]] minutes</p>
+
+                    <div class="form-group">
+                        <label>Add a Question</label>
+                        <select v-model="selectedQuestionIds[quiz.id]">
+                            <option value="">Select a question</option>
+                            <option v-for="question in questions"
+                                    :key="question.id"
+                                    :value="question.id">
+                                [[ question.prompt ]]
+                            </option>
+                        </select>
+                    </div>
+
+                    <button class="primary-button"
+                            @click="addQuestionToQuiz(quiz.id)">
+                        Add Question
+                    </button>
+
+                    <button class="danger-button"
+                            @click="deleteQuiz(quiz.id)">
+                        Delete Examination
+                    </button>
+
+                    <h4>Questions in this examination</h4>
+
+                    <div v-for="item in quiz.quizQuestions || []"
+                         :key="item.id"
+                         class="nested-record">
+                        [[ item.question.prompt ]]
+                        <button class="danger-button small-button"
+                                @click="removeQuestionFromQuiz(quiz.id, item.question.id)">
+                            Remove
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- USERS AND ATTEMPTS -->
+            <div class="panel">
+                <h2>System Records</h2>
+
+                <h3>Users</h3>
+                <div v-for="user in users" :key="user.id" class="record-card">
+                    [[ user.username ]] — [[ user.email ]] — [[ user.role ]]
+                </div>
+
+                <h3>Examination Attempts</h3>
+                <div v-for="attempt in attempts" :key="attempt.id" class="record-card">
+                    Attempt #[[ attempt.id ]] —
+                    Student ID: [[ attempt.studentId || (attempt.student && attempt.student.id) ]] —
+                    Quiz ID: [[ attempt.quizId || (attempt.quiz && attempt.quiz.id) ]] —
+                    Status: [[ attempt.status ]]
+                </div>
+            </div>
+        </section>
+
+    </div>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="/js/app.js"></script>
+</div>

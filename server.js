@@ -104,6 +104,13 @@ app.use("/api", (req, res) => {
     });
 });
 
+// Phase 5 - Vue application
+app.get("/app", (req, res) => {
+    res.render("app", {
+        title: "Online Examination System"
+    });
+});
+
 // ----------------------------------
 // Website 404 Page
 // ----------------------------------
