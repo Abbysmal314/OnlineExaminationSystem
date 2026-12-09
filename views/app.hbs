@@ -11,7 +11,8 @@
             <a href="/" class="secondary-button">Home</a>
         </header>
 
-        <!-- Login form -->
+        <section class="panel">
+                    <!-- Login form -->
 <section v-if="!currentUser" class="panel">
     <h2>Sign In</h2>
 
@@ -55,12 +56,6 @@
         Log Out
     </button>
 </section>
-            </div>
-
-            <button @click="loadDashboard" class="primary-button">
-                Load Dashboard
-            </button>
-        </section>
 
         <div v-if="message"
              class="message"
