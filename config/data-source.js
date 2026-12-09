@@ -38,4 +38,6 @@ const AppDataSource = new DataSource({
     logging: false
 });
 
-module.exports = AppDataSource;
+module.exports = {
+    AppDataSource
+};

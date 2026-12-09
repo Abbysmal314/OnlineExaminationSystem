@@ -4,7 +4,14 @@ const { createApp } = Vue;
 createApp({
     delimiters: ["[[", "]]"],
     data() {
+        
         return {
+            token: null,
+
+            loginForm: {
+            username: "",
+            password: ""
+        },
             currentRole: "student",
             currentUserId: "",
             currentUser: null,
@@ -46,34 +53,92 @@ createApp({
         };
     },
 
-    async mounted() {
-        await this.loadUsers();
+    mounted() {
+    // The user must log in after opening or refreshing the page.
     },
 
     methods: {
+
+async login() {
+    try {
+        const result = await this.api("/api/auth/login", {
+            method: "POST",
+            body: JSON.stringify({
+                username: this.loginForm.username,
+                password: this.loginForm.password
+            })
+        });
+
+        // Keep the JWT in memory.
+        this.token = result.token;
+
+        // Use the server-verified account information.
+        this.currentUser = result.user;
+        this.currentUserId = result.user.id;
+        this.currentRole = result.user.role;
+
+        this.loginForm.password = "";
+
+        await this.loadDashboard();
+
+        this.showMessage("Login successful.");
+
+    } catch (error) {
+        this.token = null;
+        this.currentUser = null;
+        this.showMessage(error.message, "error");
+    }
+},
+
+logout() {
+    this.token = null;
+    this.currentUser = null;
+    this.currentUserId = "";
+    this.currentRole = "student";
+
+    this.dashboardLoaded = false;
+    this.activeQuiz = null;
+    this.activeAttemptId = null;
+    this.responses = {};
+    this.lastAttempt = null;
+
+    this.questions = [];
+    this.quizzes = [];
+    this.attempts = [];
+    this.publishedQuizzes = [];
+
+    this.showMessage("You have logged out.");
+},
+
+        
         async api(url, options = {}) {
-            const response = await fetch(url, {
-                ...options,
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(options.headers || {})
-                }
-            });
+            const headers = {
+        "Content-Type": "application/json",
+        ...(this.token
+            ? { Authorization: `Bearer ${this.token}` }
+            : {}),
+        ...(options.headers || {})
+        };
 
-            const result = await response.json();
+        const response = await fetch(url, {
+        ...options,
+        headers
+        });
 
-            if (!response.ok || result.success === false) {
-                const details = result.errors
-                    ? result.errors.map(error => error.message).join(" ")
-                    : "";
+        const result = await response.json();
 
-                throw new Error(
-                    result.message || details || "The request failed."
-                );
-            }
+        if (!response.ok || result.success === false) {
+        const details = result.errors
+            ? result.errors.map(error => error.message).join(" ")
+            : "";
 
-            return result;
-        },
+        throw new Error(
+            result.message || details || "The request failed."
+        );
+    }
+    return result;
+},
+
 
         showMessage(message, type = "success") {
             this.message = message;
@@ -96,45 +161,31 @@ createApp({
         },
 
         async loadDashboard() {
-            if (!this.currentUserId) {
-                this.showMessage("Please select a demo user.", "error");
-                return;
-            }
+    if (!this.currentUser || !this.token) {
+        this.showMessage("Please log in first.", "error");
+        return;
+    }
 
-            this.loading = true;
-            this.dashboardLoaded = false;
-            this.activeQuiz = null;
-            this.lastAttempt = null;
+    this.loading = true;
+    this.dashboardLoaded = false;
 
-            try {
-                this.currentUser = this.users.find(
-                    user => Number(user.id) === Number(this.currentUserId)
-                );
+    try {
+        if (this.currentRole === "student") {
+            await this.loadStudentDashboard();
+        } else if (this.currentRole === "instructor") {
+            await this.loadInstructorDashboard();
+        } else {
+            throw new Error("This interface does not support that role.");
+        }
 
-                if (!this.currentUser) {
-                    throw new Error("The selected user could not be found.");
-                }
+        this.dashboardLoaded = true;
 
-                if (this.currentUser.role !== this.currentRole) {
-                    throw new Error(
-                        "Please select a user whose role matches the selected interface."
-                    );
-                }
-
-                if (this.currentRole === "student") {
-                    await this.loadStudentDashboard();
-                } else {
-                    await this.loadInstructorDashboard();
-                }
-
-                this.dashboardLoaded = true;
-                this.showMessage("Dashboard loaded successfully.");
-            } catch (error) {
-                this.showMessage(error.message, "error");
-            } finally {
-                this.loading = false;
-            }
-        },
+    } catch (error) {
+        this.showMessage(error.message, "error");
+    } finally {
+        this.loading = false;
+    }
+},
 
         async loadStudentDashboard() {
             const result = await this.api("/api/quizzes");
@@ -146,19 +197,23 @@ createApp({
 
         async loadInstructorDashboard() {
             const [questionResult, quizResult, attemptResult] =
-                await Promise.all([
-                    this.api("/api/questions"),
-                    this.api("/api/quizzes"),
-                    this.api("/api/attempts")
-                ]);
+            await Promise.all([
+            this.api("/api/questions"),
+            this.api("/api/quizzes"),
+            this.api("/api/attempts")
+        ]);
 
-            this.questions = questionResult.data || [];
-            this.quizzes = quizResult.data || [];
-            this.attempts = attemptResult.data || [];
+        this.questions = questionResult.data || [];
+        this.quizzes = quizResult.data || [];
+        this.attempts = attemptResult.data || [];
         },
 
         async startAttempt(quiz) {
             try {
+                if (this.currentUser.role !== "student") {
+                    throw new Error("Only students can start examinations."
+                    );
+                }
                 if (!quiz.quizQuestions || quiz.quizQuestions.length === 0) {
                     throw new Error(
                         "This examination does not have any questions yet."

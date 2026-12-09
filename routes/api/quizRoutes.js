@@ -1,7 +1,7 @@
 
 const express = require("express");
 const { body, param } = require("express-validator");
-
+const { requireRole } = require("../../middleware/authMiddleware");
 const AppDataSource = require("../../config/data-source");
 const asyncHandler = require("../../middleware/asyncHandler");
 const validateRequest = require("../../middleware/validateRequest");
@@ -55,7 +55,11 @@ function publicQuiz(quiz) {
 // Retrieve all quizzes
 router.get(
     "/",
+    
     asyncHandler(async (req, res) => {
+        if (req.user.role === "student") {
+    quizzes = quizzes.filter(quiz => quiz.status === "published");
+}
         const quizzes = await quizRepository().find({
             relations: {
                 instructor: true,
@@ -95,6 +99,13 @@ router.get(
             }
         });
 
+        if (req.user.role === "student" && quiz.status !== "published") {
+            return res.status(404).json({
+             success: false,
+                message: "Examination not found."
+            });
+        }
+        
         if (!quiz) {
             return res.status(404).json({
                 success: false,
@@ -108,6 +119,15 @@ router.get(
         });
     })
 );
+
+// Only instructors and administrators can modify examinations.
+router.use((req, res, next) => {
+    if (req.method === "GET") {
+        return next();
+    }
+
+    return requireRole("instructor", "admin")(req, res, next);
+});
 
 // POST /api/quizzes
 // Create a quiz

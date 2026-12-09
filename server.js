@@ -1,12 +1,9 @@
-
-const express = require("express");
 const { engine } = require("express-handlebars");
 const path = require("path");
 const session = require("express-session");
 const cookieParser = require("cookie-parser");
 require("dotenv").config();
-
-const AppDataSource = require("./config/data-source");
+const {AppDataSource} = require("./config/data-source");
 
 // Existing Phase 2 routes
 const authRoutes = require("./routes/authRoutes");
@@ -15,7 +12,35 @@ const dashboardRoutes = require("./routes/dashboardRoutes");
 // New Phase 4 API routes
 const apiRoutes = require("./routes/apiRoutes");
 
+const express = require("express");
+const helmet = require("helmet");
+const { rateLimit } = require("express-rate-limit");
+
 const app = express();
+
+// Phase 6 - HTTP security headers
+app.use(
+    helmet({
+        contentSecurityPolicy: {
+            directives: {
+                ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+
+                // Vue is loaded from the unpkg CDN in this project.
+                "script-src": [
+                    "'self'",
+                    "https://unpkg.com",
+                    "'unsafe-eval'"
+                ],
+
+                // Avoid forcing HTTPS while testing on localhost.
+                "upgrade-insecure-requests":
+                    process.env.NODE_ENV === "production"
+                        ? []
+                        : null
+            }
+        }
+    })
+);
 
 // ----------------------------------
 // Configure Handlebars
@@ -170,6 +195,11 @@ const PORT = process.env.PORT || 3000;
 
 async function startServer() {
     try {
+
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET is missing from the .env file.");
+        }
+
         await AppDataSource.initialize();
 
         console.log("Successfully connected to MySQL database.");

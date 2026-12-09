@@ -1,7 +1,11 @@
 
 const express = require("express");
 const { body, param } = require("express-validator");
+const requireAttemptAccess =
+    require("../../middleware/attemptAccess");
 
+const { requireRole } =
+    require("../../middleware/authMiddleware");
 const AppDataSource = require("../../config/data-source");
 const asyncHandler = require("../../middleware/asyncHandler");
 const validateRequest = require("../../middleware/validateRequest");
@@ -60,6 +64,8 @@ function publicAttempt(attempt) {
 // Retrieve all examination attempts
 router.get(
     "/",
+    requireAttemptAccess,
+    requireRole("instructor", "admin"),
     asyncHandler(async (req, res) => {
         const attempts = await attemptRepository().find({
             relations: {
@@ -88,6 +94,7 @@ router.get(
     "/:id",
     param("id").isInt({ min: 1 }),
     validateRequest,
+    requireAttemptAccess,
     asyncHandler(async (req, res) => {
         const attempt = await attemptRepository().findOne({
             where: {
@@ -133,6 +140,7 @@ router.post(
             .notEmpty()
             .withMessage("An answer is required.")
     ],
+    requireAttemptAccess,
     validateRequest,
     asyncHandler(async (req, res) => {
         const attempt = await attemptRepository().findOne({
@@ -271,6 +279,7 @@ router.get(
     "/:attemptId/answers",
     param("attemptId").isInt({ min: 1 }),
     validateRequest,
+    requireAttemptAccess,
     asyncHandler(async (req, res) => {
         const attempt = await attemptRepository().findOneBy({
             id: Number(req.params.attemptId)

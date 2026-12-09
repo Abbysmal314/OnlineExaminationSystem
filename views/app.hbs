@@ -11,27 +11,50 @@
             <a href="/" class="secondary-button">Home</a>
         </header>
 
-        <section class="panel">
-            <h2>Select a View</h2>
+        <!-- Login form -->
+<section v-if="!currentUser" class="panel">
+    <h2>Sign In</h2>
 
-            <div class="form-group">
-                <label for="roleSelect">Interface</label>
-                <select id="roleSelect" v-model="currentRole" @change="changeRole">
-                    <option value="student">Student</option>
-                    <option value="instructor">Instructor</option>
-                </select>
-            </div>
+    <form @submit.prevent="login">
 
-            <div class="form-group">
-                <label for="userSelect">Demo User</label>
-                <select id="userSelect" v-model="currentUserId">
-                    <option value="">Select a user</option>
-                    <option v-for="user in users"
-                            :key="user.id"
-                            :value="user.id">
-                        [[ user.username ]] ([[ user.role ]])
-                    </option>
-                </select>
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input
+                id="username"
+                v-model="loginForm.username"
+                required
+                autocomplete="username">
+        </div>
+
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input
+                id="password"
+                type="password"
+                v-model="loginForm.password"
+                required
+                autocomplete="current-password">
+        </div>
+
+        <button type="submit" class="primary-button">
+            Log In
+        </button>
+
+    </form>
+</section>
+
+<!-- Logged-in user information -->
+<section v-if="currentUser" class="panel">
+    <h2>Welcome, [[ currentUser.username ]]</h2>
+
+    <p>
+        Account role: [[ currentUser.role ]]
+    </p>
+
+    <button class="secondary-button" @click="logout">
+        Log Out
+    </button>
+</section>
             </div>
 
             <button @click="loadDashboard" class="primary-button">

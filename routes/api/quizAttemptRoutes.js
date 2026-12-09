@@ -30,6 +30,13 @@ router.post(
         const quiz = await quizRepository().findOneBy({
             id: Number(req.params.quizId)
         });
+        
+        if (Number(studentId) !== Number(req.user.id)) {
+    return res.status(403).json({
+        success: false,
+        message: "You can only start examinations for your own account."
+    });
+}
 
         if (!quiz) {
             return res.status(404).json({
